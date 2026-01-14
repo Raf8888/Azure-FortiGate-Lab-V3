@@ -1,0 +1,40 @@
+{
+    "location": "eastus",
+    "resourceGroup": "rg-fgtlab-branch",
+    "hub": {
+        "vnetName": "vnet-hub-branch",
+        "addressPrefix": "10.210.0.0/16",
+        "subnets": {
+            "wan": {
+                "name": "snet-wan",
+                "prefix": "10.210.0.0/24"
+            },
+            "lan": {
+                "name": "snet-lan",
+                "prefix": "10.210.1.0/24"
+            }
+        }
+    },
+    "fortigate": {
+        "vmName": "fgt-branch-01",
+        "size": "Standard_F4s_v2",
+        "version": "latest",
+        "adminUsername": "fgtadmin",
+        "adminPassword": "LabNet!2025xY",
+        "publicIpName": "pip-fgt-branch",
+        "dnsLabelPrefix": "fgt-branch-lab"
+    },
+    "spoke": {
+        "vnetName": "vnet-spoke-branch",
+        "addressPrefix": "10.211.0.0/16",
+        "subnet": {
+            "name": "snet-workload",
+            "prefix": "10.211.1.0/24"
+        },
+        "vm": {
+            "name": "vm-spoke-branch",
+            "size": "Standard_B1s",
+            "adminUsername": "azureuser"
+        }
+    }
+}
