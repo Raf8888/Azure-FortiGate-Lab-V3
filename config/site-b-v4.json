@@ -1,0 +1,45 @@
+{
+    "_header": {
+        "file": "config/site-b-v4.json",
+        "purpose": "Configuration for Branch (Site B) deployment [V4 Migration].",
+        "author": "Antigravity Agent"
+    },
+    "location": "eastus",
+    "resourceGroup": "rg-fgtlab-v4-branch",
+    "hub": {
+        "vnetName": "vnet-hub-v4-branch",
+        "addressPrefix": "10.210.0.0/16",
+        "subnets": {
+            "wan": {
+                "name": "snet-wan-v4",
+                "prefix": "10.210.0.0/24"
+            },
+            "lan": {
+                "name": "snet-lan-v4",
+                "prefix": "10.210.1.0/24"
+            }
+        }
+    },
+    "fortigate": {
+        "vmName": "fgt-branch-v4",
+        "size": "Standard_F4s_v2",
+        "version": "latest",
+        "adminUsername": "fgtadmin",
+        "adminPassword": "LabNet!2025xY",
+        "publicIpName": "pip-fgt-v4-branch",
+        "dnsLabelPrefix": "fgt-branch-lab-v4"
+    },
+    "spoke": {
+        "vnetName": "vnet-spoke-v4-branch",
+        "addressPrefix": "10.211.0.0/16",
+        "subnet": {
+            "name": "snet-workload-v4",
+            "prefix": "10.211.1.0/24"
+        },
+        "vm": {
+            "name": "vm-spoke-branch-v4",
+            "size": "Standard_B1s",
+            "adminUsername": "azureuser"
+        }
+    }
+}

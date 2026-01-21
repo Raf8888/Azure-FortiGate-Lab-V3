@@ -1,6 +1,10 @@
 // network-spoke.bicep
 // Creates Spoke VNet with workload subnet, route table, peering, and VM
-// Matches Azure-FortiGate-Bicep-Lab reference design
+//
+// Purpose: Deploys the spoke infrastructure including the workload VM and UDRs.
+// Key configurations: UDR 0.0.0.0/0 -> FortiGate LAN.
+// Author: Azure FortiGate Lab V3
+// Date: 2026-01-15
 
 param location string
 param vnetName string
@@ -15,12 +19,16 @@ param adminPassword string
 param vmName string
 param vmSize string
 
+// Optional: Remote spoke subnet for cross-VPN routing (set in site.bicep based on site config)
+param remoteSpokePrefix string = ''
+
 // Route table to send all traffic through FortiGate
 resource rtSpoke 'Microsoft.Network/routeTables@2023-04-01' = {
   name: 'rt-spoke'
   location: location
   properties: {
-    routes: [
+    disableBgpRoutePropagation: true
+    routes: concat([
       {
         name: 'Default'
         properties: {
@@ -29,7 +37,16 @@ resource rtSpoke 'Microsoft.Network/routeTables@2023-04-01' = {
           nextHopIpAddress: fgtLanIp
         }
       }
-    ]
+    ], remoteSpokePrefix != '' ? [
+      {
+        name: 'ToRemoteSpoke'
+        properties: {
+          addressPrefix: remoteSpokePrefix
+          nextHopType: 'VirtualAppliance'
+          nextHopIpAddress: fgtLanIp
+        }
+      }
+    ] : [])
   }
 }
 
@@ -65,6 +82,8 @@ resource peeringSpokeToHub 'Microsoft.Network/virtualNetworks/virtualNetworkPeer
     }
     allowVirtualNetworkAccess: true
     allowForwardedTraffic: true
+    // For NVA transit, we don't need useRemoteGateways
+    useRemoteGateways: false
   }
 }
 

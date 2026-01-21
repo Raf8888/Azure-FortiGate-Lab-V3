@@ -1,6 +1,11 @@
 # Deploy-Lab.ps1
-# Deploys Azure FortiGate Lab V3 (matching Bicep-Lab reference design)
+# Deploys Azure FortiGate Lab V3
+# 
+# Purpose: Orchestrates the deployment of Bicep templates for HQ or Branch sites.
 # Usage: .\Deploy-Lab.ps1 [-ConfigPath <path>] [-SiteB]
+# Dependencies: Azure CLI, PowerShell
+# Author: Azure FortiGate Lab V3
+# Date: 2026-01-15
 
 param(
     [string]$ConfigPath,
@@ -32,7 +37,6 @@ $lab = Get-Content $ConfigPath -Raw | ConvertFrom-Json
 
 $location = $lab.location
 $rgName = $lab.resourceGroup
-$adminPassword = $lab.fortigate.adminPassword
 
 Write-Host "`nConfiguration:" -ForegroundColor Green
 Write-Host "  Config File: $ConfigPath"
@@ -53,7 +57,22 @@ Write-Host "  Subscription: $($acc.name)" -ForegroundColor Gray
 Write-Host "`nCreating Resource Group: $rgName" -ForegroundColor Cyan
 az group create -n $rgName -l $location -o none
 
-# 4. Deploy
+# 4. Create Parameters File
+$paramsFile = "$scriptDir\..\bicep\params-temp.json"
+$params = @{
+    '$schema'      = "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#"
+    contentVersion = "1.0.0.0"
+    parameters     = @{
+        location    = @{ value = $location }
+        hubConfig   = @{ value = $lab.hub }
+        fgtConfig   = @{ value = $lab.fortigate }
+        spokeConfig = @{ value = $lab.spoke }
+    }
+}
+$params | ConvertTo-Json -Depth 10 | Set-Content $paramsFile -Encoding UTF8
+Write-Host "  Generated params file: $paramsFile" -ForegroundColor Gray
+
+# 5. Deploy
 $deploymentName = "fgtlab-deploy-" + (Get-Date -Format "yyyyMMdd-HHmmss")
 
 Write-Host "Starting Bicep deployment... (10-15 minutes)" -ForegroundColor Cyan
@@ -62,10 +81,15 @@ az deployment group create `
     --name $deploymentName `
     --resource-group $rgName `
     --template-file $bicepPath `
-    --parameters location=$location hubConfig=$($lab.hub | ConvertTo-Json -Compress) fgtConfig=$($lab.fortigate | ConvertTo-Json -Compress) spokeConfig=$($lab.spoke | ConvertTo-Json -Compress) `
+    --parameters "@$paramsFile" `
     -o table
 
-if ($LASTEXITCODE -eq 0) {
+$exitCode = $LASTEXITCODE
+
+# Cleanup temp file
+Remove-Item $paramsFile -ErrorAction SilentlyContinue
+
+if ($exitCode -eq 0) {
     Write-Host "`nDeployment Successful!" -ForegroundColor Green
     
     # Fetch Outputs

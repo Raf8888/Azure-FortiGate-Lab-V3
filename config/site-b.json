@@ -1,4 +1,9 @@
 {
+    "_header": {
+        "file": "config/site-b.json",
+        "purpose": "Configuration for Branch (Site B) deployment.",
+        "author": "Azure FortiGate Lab V3"
+    },
     "location": "eastus",
     "resourceGroup": "rg-fgtlab-branch",
     "hub": {

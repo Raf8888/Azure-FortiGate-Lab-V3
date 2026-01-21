@@ -9,16 +9,15 @@ Write-Host "  Azure FortiGate Lab V3 - VPN Config  " -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
 # Load Configuration
-$global = Get-Content "$scriptDir\..\config\global.json" -Raw | ConvertFrom-Json
-$hq = Get-Content "$scriptDir\..\config\site-hq.json" -Raw | ConvertFrom-Json
-$branch = Get-Content "$scriptDir\..\config\site-branch.json" -Raw | ConvertFrom-Json
+$hq = Get-Content "$scriptDir\..\config\lab.json" -Raw | ConvertFrom-Json
+$branch = Get-Content "$scriptDir\..\config\site-b.json" -Raw | ConvertFrom-Json
 
 $psk = "FortinetLabPSK!2025"
 
 # Get Public IPs
 Write-Host "`nFetching FortiGate Public IPs..." -ForegroundColor Yellow
-$hqPipExt = az network public-ip show -g $hq.resourceGroupName -n $hq.fortigate.pipExtName --query ipAddress -o tsv
-$brPipExt = az network public-ip show -g $branch.resourceGroupName -n $branch.fortigate.pipExtName --query ipAddress -o tsv
+$hqPipExt = az network public-ip show -g $hq.resourceGroup -n $hq.fortigate.publicIpName --query ipAddress -o tsv
+$brPipExt = az network public-ip show -g $branch.resourceGroup -n $branch.fortigate.publicIpName --query ipAddress -o tsv
 
 if (-not $hqPipExt -or -not $brPipExt) {
     throw "Could not retrieve FortiGate public IPs. Is deployment complete?"
@@ -44,15 +43,24 @@ config vpn ipsec phase2-interface
         set phase1name "to-branch"
         set proposal aes128-sha256
         set auto-negotiate enable
+        set src-subnet 10.200.0.0 255.255.0.0
+        set dst-subnet 10.210.0.0 255.255.0.0
+    next
+    edit "to-branch-spoke"
+        set phase1name "to-branch"
+        set proposal aes128-sha256
+        set auto-negotiate enable
+        set src-subnet 10.201.0.0 255.255.0.0
+        set dst-subnet 10.211.0.0 255.255.0.0
     next
 end
 config router static
     edit 100
-        set dst $($branch.hub.addressSpace)
+        set dst 10.210.0.0 255.255.0.0
         set device "to-branch"
     next
     edit 101
-        set dst $($branch.spoke.addressSpace)
+        set dst 10.211.0.0 255.255.0.0
         set device "to-branch"
     next
 end
@@ -97,15 +105,24 @@ config vpn ipsec phase2-interface
         set phase1name "to-hq"
         set proposal aes128-sha256
         set auto-negotiate enable
+        set src-subnet 10.210.0.0 255.255.0.0
+        set dst-subnet 10.200.0.0 255.255.0.0
+    next
+    edit "to-hq-spoke"
+        set phase1name "to-hq"
+        set proposal aes128-sha256
+        set auto-negotiate enable
+        set src-subnet 10.211.0.0 255.255.0.0
+        set dst-subnet 10.201.0.0 255.255.0.0
     next
 end
 config router static
     edit 100
-        set dst $($hq.hub.addressSpace)
+        set dst 10.200.0.0 255.255.0.0
         set device "to-hq"
     next
     edit 101
-        set dst $($hq.spoke.addressSpace)
+        set dst 10.201.0.0 255.255.0.0
         set device "to-hq"
     next
 end
@@ -133,48 +150,30 @@ config firewall policy
 end
 "@
 
-# Apply Configuration via SSH (using FortiGate CLI format)
-function Apply-FgtConfig {
-    param($RgName, $VmName, $Config, $SiteName)
-    
-    Write-Host "`nApplying VPN config to $SiteName FortiGate..." -ForegroundColor Yellow
-    
-    # Save config to temp file
-    $tempFile = [System.IO.Path]::GetTempFileName()
-    $Config | Set-Content $tempFile -Encoding UTF8
-    
-    # Use Azure VM Run Command to apply config
-    # FortiGate supports running CLI commands via custom script extension
-    $script = @"
-cat > /tmp/vpn.conf << 'EOFCONFIG'
-$Config
-EOFCONFIG
-/bin/cli -f /tmp/vpn.conf
-"@
-    
-    try {
-        az vm run-command invoke `
-            -g $RgName `
-            -n $VmName `
-            --command-id RunShellScript `
-            --scripts $script `
-            -o json | Out-Null
-        
-        Write-Host "  $SiteName VPN config applied!" -ForegroundColor Green
-    }
-    catch {
-        Write-Warning "Could not apply config via RunCommand. Manual config may be needed."
-        Write-Host "  Config saved to: $tempFile" -ForegroundColor Yellow
-    }
-    finally {
-        Remove-Item $tempFile -ErrorAction SilentlyContinue
-    }
-}
+Write-Host "`n========================================" -ForegroundColor Yellow
+Write-Host "  VPN Configuration Commands Generated " -ForegroundColor Yellow
+Write-Host "========================================" -ForegroundColor Yellow
 
-Apply-FgtConfig -RgName $hq.resourceGroupName -VmName $hq.fortigate.vmName -Config $hqVpnConfig -SiteName "HQ"
-Apply-FgtConfig -RgName $branch.resourceGroupName -VmName $branch.fortigate.vmName -Config $brVpnConfig -SiteName "Branch"
+Write-Host "`nTo apply VPN config, SSH into each FortiGate and paste the commands." -ForegroundColor Cyan
+Write-Host "`n--- HQ FortiGate (https://$hqPipExt) ---" -ForegroundColor Green
+Write-Host "Copy this config to apply SSH or CLI console:" -ForegroundColor Gray
+
+# Save configs to files
+$hqConfigFile = "$scriptDir\..\docs\vpn-config-hq.txt"
+$brConfigFile = "$scriptDir\..\docs\vpn-config-branch.txt"
+
+$hqVpnConfig | Set-Content $hqConfigFile -Encoding UTF8
+$brVpnConfig | Set-Content $brConfigFile -Encoding UTF8
+
+Write-Host "  HQ config saved to: $hqConfigFile" -ForegroundColor Green
+Write-Host "  Branch config saved to: $brConfigFile" -ForegroundColor Green
 
 Write-Host "`n========================================" -ForegroundColor Green
-Write-Host "  VPN Configuration Complete!          " -ForegroundColor Green
+Write-Host "  VPN Config Files Generated!          " -ForegroundColor Green
 Write-Host "========================================" -ForegroundColor Green
-Write-Host "`nNext: Run .\Verify-Lab.ps1 to test connectivity" -ForegroundColor Cyan
+Write-Host "`nNext Steps:" -ForegroundColor Cyan
+Write-Host "  1. SSH to HQ:     ssh fgtadmin@$hqPipExt"
+Write-Host "  2. Paste config from: $hqConfigFile"
+Write-Host "  3. SSH to Branch: ssh fgtadmin@$brPipExt"
+Write-Host "  4. Paste config from: $brConfigFile"
+Write-Host "  5. Run: .\Verify-Lab.ps1"

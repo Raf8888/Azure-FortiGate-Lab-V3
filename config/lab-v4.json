@@ -1,0 +1,45 @@
+{
+    "_header": {
+        "file": "config/lab-v4.json",
+        "purpose": "Configuration for HQ (Site A) deployment [V4 Migration].",
+        "author": "Antigravity Agent"
+    },
+    "location": "eastus",
+    "resourceGroup": "rg-fgtlab-v4-hq",
+    "hub": {
+        "vnetName": "vnet-hub-v4-hq",
+        "addressPrefix": "10.200.0.0/16",
+        "subnets": {
+            "wan": {
+                "name": "snet-wan-v4",
+                "prefix": "10.200.0.0/24"
+            },
+            "lan": {
+                "name": "snet-lan-v4",
+                "prefix": "10.200.1.0/24"
+            }
+        }
+    },
+    "fortigate": {
+        "vmName": "fgt-hq-v4",
+        "size": "Standard_F4s_v2",
+        "version": "latest",
+        "adminUsername": "fgtadmin",
+        "adminPassword": "LabNet!2025xY",
+        "publicIpName": "pip-fgt-v4-hq",
+        "dnsLabelPrefix": "fgt-hq-lab-v4"
+    },
+    "spoke": {
+        "vnetName": "vnet-spoke-v4-hq",
+        "addressPrefix": "10.201.0.0/16",
+        "subnet": {
+            "name": "snet-workload-v4",
+            "prefix": "10.201.1.0/24"
+        },
+        "vm": {
+            "name": "vm-spoke-hq-v4",
+            "size": "Standard_B1s",
+            "adminUsername": "azureuser"
+        }
+    }
+}

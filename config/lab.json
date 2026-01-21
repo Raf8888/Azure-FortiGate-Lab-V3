@@ -1,4 +1,9 @@
 {
+    "_header": {
+        "file": "config/lab.json",
+        "purpose": "Configuration for HQ (Site A) deployment.",
+        "author": "Azure FortiGate Lab V3"
+    },
     "location": "eastus",
     "resourceGroup": "rg-fgtlab-hq",
     "hub": {

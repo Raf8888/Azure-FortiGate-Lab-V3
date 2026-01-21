@@ -1,6 +1,11 @@
 // fortigate.bicep
 // Deploys FortiGate VM with 2 NICs (WAN + LAN) and 1 Public IP
-// Matches Azure-FortiGate-Bicep-Lab reference design
+// 
+// Purpose: Deploys the FortiGate VM, configures NICs, and applies initial bootstrap configuration via customData.
+// Key configurations: src-check disabled on port2, static routes for spoke, basic firewall policies.
+// Author: Azure FortiGate Lab V3
+// Date: 2026-01-15
+// FIXED VERSION - includes src-check disable, spoke routes, and local-in policy
 
 param location string
 param vmName string
@@ -13,6 +18,10 @@ param dnsLabelPrefix string
 param version string = 'latest'
 param wanSubnetId string
 param lanSubnetId string
+
+// Parameters for spoke subnet routing (CRITICAL FIX)
+param spokeSubnetPrefix string = '10.201.0.0/16'
+param lanGatewayIp string = '10.200.1.1'
 
 var imagePublisher = 'fortinet'
 var imageOffer = 'fortinet_fortigate-vm_v5'
@@ -76,12 +85,20 @@ resource lanNic 'Microsoft.Network/networkInterfaces@2023-04-01' = {
   }
 }
 
-// FortiGate Bootstrap Configuration
+// FortiGate Bootstrap Configuration - FIXED VERSION
+// Key fixes:
+// 1. port2 src-check disable (allows traffic from spoke subnet)
+// 2. Static route for spoke subnet via port2 gateway
+// 3. Firewall address object for spoke subnet
+// 4. Local-in policy to accept traffic from spoke on port2
 var customData = format('''
 config system admin
     edit "{0}"
         set password {1}
     next
+end
+config system global
+    set admintimeout 480
 end
 config system interface
     edit "port1"
@@ -92,6 +109,30 @@ config system interface
         set mode dhcp
         set allowaccess ping https ssh
         set defaultgw disable
+    next
+end
+config router static
+    edit 1
+        set dst 0.0.0.0 0.0.0.0
+        set gateway 10.200.0.1
+        set device "port1"
+    next
+    edit 50
+        set dst {2}
+        set gateway {3}
+        set device "port2"
+        set comment "Route to spoke subnet via LAN"
+    next
+end
+config firewall address
+    edit "spoke-subnet"
+        set subnet {2}
+        set comment "Local spoke VNet"
+    next
+    edit "SSL_VPN_POOL"
+        set type iprange
+        set start-ip 10.200.200.1
+        set end-ip 10.200.200.10
     next
 end
 config firewall policy
@@ -117,13 +158,6 @@ end
 config user group
     edit "SSL_VPN_Group"
         set member "vpnuser"
-    next
-end
-config firewall address
-    edit "SSL_VPN_POOL"
-        set type iprange
-        set start-ip 10.200.200.1
-        set end-ip 10.200.200.10
     next
 end
 config vpn ssl settings
@@ -156,7 +190,17 @@ config firewall policy
         set nat enable
     next
 end
-''', adminUsername, adminPassword)
+config firewall local-in-policy
+    edit 1
+        set intf "port2"
+        set srcaddr "spoke-subnet"
+        set dstaddr "all"
+        set action accept
+        set service "ALL"
+        set schedule "always"
+    next
+end
+''', adminUsername, adminPassword, spokeSubnetPrefix, lanGatewayIp)
 
 // FortiGate VM - 2 NICs only
 resource fgtVm 'Microsoft.Compute/virtualMachines@2023-03-01' = {

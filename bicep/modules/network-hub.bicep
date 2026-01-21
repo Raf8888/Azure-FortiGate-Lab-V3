@@ -1,6 +1,10 @@
 // network-hub.bicep
-// Creates Hub VNet with 2 subnets (WAN + LAN) and 2 NSGs
-// Matches Azure-FortiGate-Bicep-Lab reference design
+// Creates Hub VNet with WAN and LAN subnets
+//
+// Purpose: Deploys the central Hub VNet where the FortiGate resides.
+// Outputs: Subnet IDs for FortiGate NICs.
+// Author: Azure FortiGate Lab V3
+// Date: 2026-01-15
 
 param location string
 param vnetName string

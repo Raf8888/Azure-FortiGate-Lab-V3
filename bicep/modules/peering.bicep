@@ -1,4 +1,9 @@
 // peering.bicep
+// Creates VNet Peering relationship
+//
+// Purpose: Establishes peering between two VNets with traffic forwarding enabled.
+// Author: Azure FortiGate Lab V3
+// Date: 2026-01-15
 // Creates Hub-to-Spoke peering (reverse direction)
 
 param hubVnetName string

@@ -1,8 +1,14 @@
 # Destroy-Lab.ps1
-# Cleanup script to delete all lab resources
+# Cleanup script for Azure FortiGate Lab V3
+#
+# Purpose: Deletes the Resource Groups for HQ and Branch sites.
+# Usage: .\Destroy-Lab.ps1 [-SiteB] [-Force]
+# Author: Azure FortiGate Lab V3
+# Date: 2026-01-15
 
 param(
-    [switch]$Force
+    [switch]$Force,
+    [switch]$SiteBOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,10 +19,15 @@ Write-Host "  Azure FortiGate Lab V3 - DESTROY     " -ForegroundColor Red
 Write-Host "========================================" -ForegroundColor Red
 
 # Load Configuration
-$hq = Get-Content "$scriptDir\..\config\site-hq.json" -Raw | ConvertFrom-Json
-$branch = Get-Content "$scriptDir\..\config\site-branch.json" -Raw | ConvertFrom-Json
+$hq = Get-Content "$scriptDir\..\config\lab.json" -Raw | ConvertFrom-Json
+$branch = Get-Content "$scriptDir\..\config\site-b.json" -Raw | ConvertFrom-Json
 
-$resourceGroups = @($hq.resourceGroupName, $branch.resourceGroupName)
+if ($SiteBOnly) {
+    $resourceGroups = @($branch.resourceGroup)
+}
+else {
+    $resourceGroups = @($hq.resourceGroup, $branch.resourceGroup)
+}
 
 Write-Host "`nThe following Resource Groups will be DELETED:" -ForegroundColor Yellow
 $resourceGroups | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
